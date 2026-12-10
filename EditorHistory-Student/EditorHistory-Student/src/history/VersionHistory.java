@@ -19,6 +19,7 @@ public class VersionHistory implements History {
     // TODO: your own fields, nested classes and private helper methods (no java.util collections).
     private class VersionNode implements Version {
         private Position<VersionNode> pos;
+        private Position<Version> listPos; //position in the versionList
         private int id;
         private Edit edit;
 
@@ -47,7 +48,7 @@ public class VersionHistory implements History {
         this.limit = 1000; // default limit
         this.currentVersion = null;
         this.versionList = new LinkedPositionalList<>();
-        this.nextId = 1; // Initialize nextId to 1 for the first version
+        this.nextId = 0; // Initialize nextId to 0 for the first version
     }
 
     
@@ -140,8 +141,11 @@ public class VersionHistory implements History {
         } else {
             newNode.pos = versionTree.addChild(currentVersion.pos, newNode);
         }
-        versionList.addLast(newNode);
+        newNode.listPos = versionList.addLast(newNode);
         currentVersion = newNode;
+        while (size() > limit) {
+            removeOldestVersion();
+        }
         return newNode;
     }
 
@@ -177,14 +181,18 @@ public class VersionHistory implements History {
 
     @Override
     public int limit() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return limit;
     }
 
     @Override
     public void setLimit(int k) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if(k < 2){
+            throw new IllegalArgumentException("Limit must be at least 2");
+        }
+        limit = k;
+        while (size() > limit) {
+            removeOldestVersion();
+        }
     }
 
     // ------------------------------------------------------------ optional part
@@ -193,5 +201,30 @@ public class VersionHistory implements History {
     public String describe() {
         // TODO
         throw new UnsupportedOperationException("not implemented yet");
+    }
+
+    //------------------------------------------------------------ helper methods
+    private void removeOldestVersion() {
+        for (Position<Version> listPosition : versionList.positions()) {
+            VersionNode version = (VersionNode) listPosition.getElement();
+            if (version == currentVersion) {
+                continue;
+            }
+
+            if (version.pos == versionTree.root() && versionTree.numChildren(version.pos) == 1) {
+                Position<VersionNode> childPos = versionTree.children(version.pos).iterator().next();
+                VersionNode child = childPos.getElement();
+                versionTree.remove(version.pos);
+                child.edit = null;
+                versionList.remove(listPosition);
+                return;
+            }
+
+            if (versionTree.isExternal(version.pos)) {
+                versionTree.remove(version.pos);
+                versionList.remove(listPosition);
+                return;
+            }
+        }
     }
 }
