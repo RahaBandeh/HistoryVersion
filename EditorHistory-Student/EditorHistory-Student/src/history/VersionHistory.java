@@ -17,73 +17,132 @@ import java.util.Iterator;
 public class VersionHistory implements History {
 
     // TODO: your own fields, nested classes and private helper methods (no java.util collections).
+    private class VersionNode implements Version {
+        private Position<VersionNode> pos;
+        private int id;
+        private Edit edit;
+
+        public VersionNode(int id, Edit edit){
+            this.id = id;
+            this.edit = edit;
+        }
+
+        public int id() {
+            return id;
+        }
+        public Edit edit() {
+            return edit;
+        }
+        
+
+    }
+    private LinkedTree<VersionNode> versionTree;
+    private int limit;
+    private VersionNode currentVersion;
+    private int nextId; // To keep track of the next version ID
+    private LinkedPositionalList<Version> versionList; // To keep track of versions in order of creation
 
     public VersionHistory() {
-        // TODO: initialise your fields
+        this.versionTree = new LinkedTree<>();
+        this.limit = 1000; // default limit
+        this.currentVersion = null;
+        this.versionList = new LinkedPositionalList<>();
+        this.nextId = 1; // Initialize nextId to 1 for the first version
     }
 
+    
     // ------------------------------------------------------------ looking at the history
 
     @Override
     public Version first() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        if (versionTree.isEmpty()) {
+            throw new UnsupportedOperationException("not implemented yet");
+        }
+        return versionTree.root().getElement();
     }
 
     @Override
     public Version current() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return currentVersion;
     }
 
     @Override
     public Version base(Version v) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        VersionNode version = (VersionNode) v;
+        Position<VersionNode> parent = versionTree.parent(version.pos);
+        return parent != null ? parent.getElement() : null;
     }
 
     @Override
     public Iterable<Version> branches(Version v) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        VersionNode version = (VersionNode) v;
+        LinkedPositionalList<Version> branchesList = new LinkedPositionalList<>();
+        for (Position<VersionNode> childPos : versionTree.children(version.pos)) {
+            branchesList.addLast(childPos.getElement());
+        }
+        return branchesList;
     }
 
     @Override
     public int branchCount(Version v) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        VersionNode version = (VersionNode) v;
+        return versionTree.numChildren(version.pos);
     }
 
     @Override
     public Iterable<Version> byTime() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return versionList;
     }
 
     @Override
     public int size() {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        return versionList.size();
     }
 
     @Override
     public int depth(Version v) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        VersionNode version = (VersionNode) v;
+        return versionTree.depth(version.pos);
     }
 
     @Override
     public Version commonBase(Version a, Version b) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        VersionNode versionA = (VersionNode) a;
+        VersionNode versionB = (VersionNode) b;
+
+        Position<VersionNode> posA = versionA.pos;
+        Position<VersionNode> posB = versionB.pos;
+
+        // Bring both positions to the same depth
+        while (versionTree.depth(posA) > versionTree.depth(posB)) {
+            posA = versionTree.parent(posA);
+        }
+        while (versionTree.depth(posB) > versionTree.depth(posA)) {
+            posB = versionTree.parent(posB);
+        }
+
+        // Move up the tree until we find the common ancestor
+        while (posA != null && posB != null && !posA.equals(posB)) {
+            posA = versionTree.parent(posA);
+            posB = versionTree.parent(posB);
+        }
+
+        return posA != null ? posA.getElement() : null;
     }
 
     // ------------------------------------------------------------ changing the history
 
     @Override
     public Version record(Edit e) {
-        // TODO
-        throw new UnsupportedOperationException("not implemented yet");
+        VersionNode newNode = new VersionNode(nextId++, e);
+        if(versionTree.isEmpty()) {
+            newNode.pos = versionTree.addRoot(newNode);
+        } else {
+            newNode.pos = versionTree.addChild(currentVersion.pos, newNode);
+        }
+        versionList.addLast(newNode);
+        currentVersion = newNode;
+        return newNode;
     }
 
     @Override
